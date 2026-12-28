@@ -1,10 +1,9 @@
 {
-  "name": "Bible podniku",
-  "short_name": "Bible",
+  "name": "Golden Kettle – Bible podniku",
+  "short_name": "Bible podniku",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#0a7a28"
+  "background_color": "#f4f4ef",
+  "theme_color": "#18362e"
 }
-
