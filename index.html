@@ -1,766 +1,147 @@
 <!DOCTYPE html>
 <html lang="cs">
 <head>
-  <meta charset="UTF-8">
-  <title>Bible podniku – ukázka</title>
-  <!-- PWA: manifest + barva UI -->
-  <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#0a7a28">
-  <!-- důležité pro mobily -->
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-
-<style>
-  /* schovej obsah, dokud není ověřeno */
-  html.auth-checking body { visibility: hidden; }
-  html.auth-ok body { visibility: visible; }
-</style>
-<script>
-  (function () {
-    // 1) SEM vlož SHA-256 hash tvého hesla
-    const PASS_HASH_HEX = "3c4ef966f728d7c0542941c369fbcdd089f8d7f7837b6d42dc2cbd6adaf68158";
-
-    async function sha256Hex(text) {
-      const enc = new TextEncoder().encode(text);
-      const buf = await crypto.subtle.digest("SHA-256", enc);
-      const bytes = Array.from(new Uint8Array(buf));
-      return bytes.map(b => b.toString(16).padStart(2, "0")).join("");
-    }
-
-    document.documentElement.classList.add("auth-checking");
-    window.addEventListener("DOMContentLoaded", async () => {
-      const pwd = prompt("Zadej heslo:");
-      if (pwd == null) { location.href = "about:blank"; return; }
-      try {
-        const hex = await sha256Hex(pwd);
-        if (hex === PASS_HASH_HEX) {
-          document.documentElement.classList.remove("auth-checking");
-          document.documentElement.classList.add("auth-ok");
-        } else {
-          alert("Špatné heslo.");
-          location.href = "about:blank";
-        }
-      } catch (e) {
-        alert("Tento prohlížeč nepodporuje potřebné šifrovací funkce.");
-        location.href = "about:blank";
-      }
-    });
-  })();
-</script>
-
-  <style>
-    body { font-family: Arial, sans-serif; text-align: center; margin: 20px; }
-
-    /* Nadpisy bez mezer */
-    h2 { margin: 0; }
-
-    /* Wrapper pro centrování obrázku */
-    .floorplan-wrapper {
-      display: flex;
-      justify-content: center;
-      margin-bottom: 10px;
-    }
-
-    /* Kontejner půdorysu */
-    .floorplan {
-      position: relative;
-      width: 4000px;       /* ✅ jednotky doplněny */
-      max-width: 500%;
-      container-type: inline-size; /* pro případné budoucí container-queries */
-    }
-
-    .floorplan img {
-      width: 100%;
-      height: auto;
-      display: block;
-      margin: 0;
-      padding: 0;
-      pointer-events: none;  /* obrázek nebude blokovat kliky */
-    }
-
-    /* ✅ základní velikost ikon (desktop/tablet) */
-    .icon {
-      position: absolute;
-      width: 18px;
-      height: 18px;
-      line-height: 18px;     /* zarovnání textu na střed */
-      border-radius: 50%;
-      background-color: rgb(0, 14, 124);
-      color: white;
-      text-align: center;
-      cursor: pointer;
-      z-index: 3;
-      font-size: 10px;       /* ~55–60 % z průměru */
-    }
-
-    /* ✅ tvrdé zmenšení na mobilech (~30 % původní velikosti) */
-    @media (max-width: 600px), (pointer: coarse) {
-      .icon {
-        width: 6px !important;
-        height: 6px !important;
-        line-height: 6px !important;
-        font-size: 4px !important;
-      }
-    }
-    @media (max-width: 360px) {
-      .icon {
-        width: 5px !important;
-        height: 5px !important;
-        line-height: 5px !important;
-        font-size: 3.5px !important;
-      }
-    }
-
-    /* ---- barvy podle typu ---- */
-    .icon-gold   { background-color: rgb(67, 57, 1); color: black; }  /* světla */
-    .icon-blue   { background-color: deepskyblue; }                    /* klima, chlaďáky, led */
-    .icon-gray   { background-color: rgb(65, 67, 67); }                /* zásuvky, kompresor */
-    .icon-red    { background-color: rgb(255, 0, 0); }                 /* repráky, alarmy */
-    .icon-green  { background-color: rgb(0, 98, 23); }                 /* vypínače, pokladna */
-    .icon-pink   { background-color: rgb(150, 1, 120); }               /* kamera */
-    .icon-orange { background-color: rgb(244, 118, 0); }               /* topení, výčep */
-    .icon-brown  { background-color: rgb(92, 44, 0); }                 /* kávovar */
-    /* -------------------------------- */
-
-    /* ===== POPUP – iOS-safe varianta ===== */
-
-    /* Vnější kontejner – jen pozicování, BEZ transformu */
-    .popup {
-      display: none;
-      position: fixed;
-      left: 0; top: 0;     /* finální pozici nastaví JS */
-      z-index: 10000;
-    }
-
-    /* Vnitřek popupu – vizuál + škálování (funguje spolehlivě i na iOS) */
-    .popup-inner {
-      background: #fff;
-      border: 2px solid #333;
-      padding: 12px;
-      box-shadow: 0 12px 28px rgba(0,0,0,.25);
-      max-width: min(320px, 86vw);
-      max-height: min(65vh, 520px);
-      overflow: auto;
-      border-radius: 12px;
-      font-size: 14px;
-      line-height: 1.35;
-
-      /* 👇 měřítko popupu – uprav, jak chceš (0.2 = ~5× menší) */
-      --popup-scale: 0.4;
-      transform-origin: top left;
-      transform: scale(var(--popup-scale));
-      will-change: transform;
-    }
-    .popup-inner h2 { font-size: 16px; margin: 0 0 6px; }
-    .popup-inner p  { margin: 0; }
-    .popup-inner img { max-width: 100%; height: auto; display: block; }
-
-    @supports (padding: max(0px)) {
-      .popup-inner {
-        padding-left:  max(12px, env(safe-area-inset-left));
-        padding-right: max(12px, env(safe-area-inset-right));
-        padding-top:   max(12px, env(safe-area-inset-top));
-        padding-bottom:max(12px, env(safe-area-inset-bottom));
-      }
-    }
-
-    .popup-inner button { margin-top: 10px; padding: 5px 10px; }
-
-    .overlay {
-      display: none;
-      position: fixed;
-      top: 0; left: 0;
-      width: 100%; height: 100%;
-      background: rgba(0,0,0,0.5);
-      z-index: 9999;
-    }
-
-    /* ====== ZNAČKOVACÍ MÓD – styly ====== */
-    .marker-panel {
-      position: fixed;
-      right: 16px;
-      bottom: 64px;
-      background: #fff;
-      border: 1px solid #ccc;
-      padding: 10px 12px;
-      border-radius: 8px;
-      box-shadow: 0 2px 12px rgba(0,0,0,.15);
-      z-index: 9999;
-      text-align: left;
-      font-size: 14px;
-      display: none;
-    }
-    .marker-panel label { display: block; margin-bottom: 6px; }
-    .marker-panel small { color: #666; }
-
-    /* ✅ UPRAVENÝ „ghost“ – stejné ukotvení i rozměry jako .icon */
-    .marker-ghost {
-      position: absolute;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      pointer-events: none;
-      /* žádný translate – ukotveno levým horním rohem */
-      border: 2px dashed #333;
-      background: rgba(255,255,255,.5);
-      z-index: 4;
-      box-sizing: border-box;
-    }
-    @media (max-width: 600px), (pointer: coarse) {
-      .marker-ghost { width: 6px; height: 6px; border-width: 1px; }
-    }
-    @media (max-width: 360px) {
-      .marker-ghost { width: 5px; height: 5px; border-width: 1px; }
-    }
-
-    .copy-toast {
-      position: fixed;
-      left: 50%;
-      bottom: 120px;
-      transform: translateX(-50%);
-      background: #333;
-      color: #fff;
-      padding: 6px 10px;
-      border-radius: 6px;
-      font-size: 13px;
-      opacity: 0;
-      transition: opacity .2s;
-      z-index: 10000;
-    }
-    .copy-toast.show { opacity: 1; }
-
-    .marker-toggle {
-      position: fixed;
-      right: 16px;
-      bottom: 16px;
-      z-index: 10000;
-      background: #333;
-      color: #fff;
-      border: none;
-      border-radius: 999px;
-      padding: 8px 12px;
-      cursor: pointer;
-      box-shadow: 0 2px 10px rgba(0,0,0,.2);
-    }
-    .marker-toggle.on { background: #0a7a28; }
-    /* ====== /ZNAČKOVACÍ MÓD ====== */
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#183c32">
+<title>Golden Kettle · Bible podniku</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <h1>Golden Kettle Irish Pub – Elektroinstalace</h1>
-
-  <!-- 1) vchod -->
-  <div class="floorplan-wrapper">
-    <div class="floorplan">
-      <img src="1vchod.png" alt="Půdorys – Prostor 1">
-      <!-- Ikonky v procentech -->
-      <div class="icon icon-green" style="top: 58%; left: 49.5%;" onclick="openPopup('Vypínač Vchod','Výška: 80 cm<br>Aktivuje: Automatické dveře', this)">V</div>
-      <div class="icon" style="top: 55.1%; left: 54.7%;" onclick="openPopup('Automatické dveře','Je aktivován s: Vypínač Vchod', this)">D</div>
-      <div class="icon icon-blue" style="top: 60%; left: 54.7%;" onclick="openPopup('Klimatizace Vchod','Výška: 220 cm', this)">❄︎</div>
-      <div class="icon icon-gold" style="top: 71%; left: 53.5%;" onclick="openPopup('Žárovka Vchod1; Typ 4','Výška: 240 cm<br><br>Značka: EMOS<br>Příkon: 2.2 W<br>Napětí: 230 V<br>Proud: 25 mA<br>Tvar: svíčková', this)">💡</div>
-      <div class="icon icon-gold" style="top: 70.5%; left: 50%;" onclick="openPopup('Žárovka Vchod2; Typ 4','Výška: 240 cm<br><br>Značka: EMOS<br>Příkon: 2.2 W<br>Napětí: 230 V<br>Proud: 25 mA<br>Tvar: svíčková', this)">💡</div>
+<section class="login" id="login">
+  <div class="login-card">
+    <div class="brand-mark">GK</div>
+    <p class="eyebrow">GOLDEN KETTLE IRISH PUB</p>
+    <h1>Bible podniku</h1>
+    <p>Interní dokumentace provozu</p>
+    <form id="loginForm">
+      <label for="password">Heslo</label>
+      <input id="password" type="password" autocomplete="current-password" required placeholder="Zadej heslo">
+      <button class="primary" type="submit">Otevřít dokumentaci <span>→</span></button>
+      <p class="error" id="loginError" role="alert"></p>
+    </form>
+  </div>
+</section>
+<div class="app" id="app" hidden>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">GK</div>
+      <div><strong>Golden Kettle</strong><small>IRISH PUB</small></div>
     </div>
-  </div>
-
-  <!-- 2) VIP -->
-  <div class="floorplan-wrapper">
-    <div class="floorplan">
-      <img src="3VIP.png" alt="Půdorys místnosti">
-      <!-- Ikonky v procentech -->
-      <div class="icon icon-gray" style="top: 35%; left: 35%;" onclick="openPopup('Zásuvka VIP','Výška: 5 cm', this)">Z</div>
-      <div class="icon icon-red"  style="top: 28%; left: 36%;" onclick="openPopup('Reproduktor VIP','Výška: 140 cm', this)">♫</div>
-      <div class="icon icon-red"  style="top: 32.5%; left: 59%;" onclick="openPopup('Reproduktor VIP','Výška: 140 cm', this)">♫</div>
-      <div class="icon icon-green" style="top: 72%; left: 34%;" onclick="openPopup('Vypínač VIP','Výška: 50 cm<br>Aktivuje: Žárovka VIP4', this)">V</div>
-      <div class="icon icon-green" style="top: 68%; left: 52%;" onclick="openPopup('Vypínač VIP 2','Výška: 150 cm<br>Aktivuje: Dekorativní osvětlení obrazu VIP', this)">V</div>
-      <div class="icon icon-gold"  style="top: 29%; left: 40%;" onclick="openPopup('Žárovka VIP1; Typ 4','Výška: 150 cm<br><br>Značka: EMOS<br>Příkon: 2.2 W<br>Napětí: 230 V<br>Proud: 25 mA<br>Tvar: svíčková', this)">💡</div>
-      <div class="icon icon-gold"  style="top: 32%; left: 55%;" onclick="openPopup('Žárovka VIP2; Typ 4','Výška: 150 cm<br><br>Značka: EMOS<br>Příkon: 2.2 W<br>Napětí: 230 V<br>Proud: 25 mA<br>Tvar: svíčková', this)">💡</div>
-      <div class="icon icon-gold"  style="top: 70%; left: 36%;" onclick="openPopup('Žárovka VIP3; Typ 4','Výška: 300 cm<br><br>Značka: EMOS<br>Příkon: 2.2 W<br>Napětí: 230 V<br>Proud: 25 mA<br>Tvar: svíčková', this)">💡</div>
-      <div class="icon icon-gold"  style="top: 58%; left: 28%;" onclick="openPopup('Žárovka VIP4; Typ 4','Výška: 300 cm<br><br>Značka: EMOS<br>Příkon: 2.2 W<br>Napětí: 230 V<br>Proud: 25 mA<br>Tvar: svíčková<br><br>Je aktivována s: Vypínač VIP', this)">💡</div>
-      <div class="icon icon-gold"  style="top: 63.5%; left: 53%;" onclick="openPopup('Žárovka VIP5; Typ 6','Výška: 250 cm<br><br>Značka: V-TAC<br>Příkon: 10 W<br>Napětí: 220-240 V<br>Proud: 45 mA', this)">💡</div>
-      <div class="icon icon-gold"  style="top: 68%; left: 54%;" onclick="openPopup('Dekorativní osvětlení obrazu VIP; Typ LED','Výška: xxx cm', this)">💡</div>
-      <div class="icon"           style="top: 73%; left: 38%;" onclick="openPopup('Zvonek VIP','Výška: 230 cm', this)">zv</div>
-      <div class="icon icon-pink" style="top: 73%; left: 40%;" onclick="openPopup('Kamera VIP','Výška: 260 cm', this)">📷</div>
+    <div class="nav-intro"><span class="eyebrow">BIBLE PODNIKU</span><strong>Elektroinstalace</strong></div>
+    <div class="nav-label"><span>PROSTORY</span><span id="roomTotal">13</span></div>
+    <nav id="roomNav" aria-label="Prostory"></nav>
+    <div class="sidebar-bottom">
+      <button id="backupExport" class="side-action"><span>↓</span> Záloha dat</button>
+      <button id="webExport" class="side-action"><span>↗</span> Export pro web</button>
+      <button id="backupImport" class="side-action"><span>↑</span> Načíst zálohu</button>
+      <input type="file" id="backupFile" accept=".json,application/json" hidden>
+      <small>Interní technická dokumentace</small>
     </div>
-  </div>
-
-  <!-- 2) Tankárna -->
-  <div class="floorplan-wrapper">
-    <div class="floorplan">
-      <img src="2VIP.png" alt="Půdorys – Nová místnost">
-      <!-- Ikonky v procentech -->
-      <div class="icon icon-blue" style="top: 38%; left: 53.5%;" onclick="openPopup('Klimatizace Tankárna','Výška: 180 cm', this)">❄︎</div>
-      <div class="icon"           style="top: 38%; left: 58%;"   onclick="openPopup('Průtokový měřič Tankárna','Výška: 160 cm', this)">PM</div>
-      <div class="icon icon-green"style="top: 42.8%; left: 55%;" onclick="openPopup('Vypínač Tankárna','Výška: 160 cm<br>Aktivuje: Žárovka VIP4', this)">V</div>
-      <div class="icon icon-gray" style="top: 43%; left: 58%;"   onclick="openPopup('Zásuvka Tankárna','Výška: 160 cm', this)">Z</div>
-      <div class="icon"           style="top: 30%; left: 50%;"   onclick="openPopup('3x Výčepní zařízení Tankárna','Výška: 160 cm', this)">VZ</div>
-      <div class="icon"           style="top: 35%; left: 40%;"   onclick="openPopup('6x Výčepní tank Tankárna','', this)">🍻</div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <button class="mobile-nav icon-btn" id="menuToggle" aria-label="Prostory">☰</button>
+      <div class="breadcrumb">Bible podniku <span> / </span> <b>Elektroinstalace</b></div>
+      <div class="top-actions">
+        <span class="save-state" id="saveState" aria-live="polite"><i></i> Lokální data</span>
+        <button id="editToggle" class="primary"><span>✎</span> Upravit plán</button>
+      </div>
+    </header>
+    <section class="page-head">
+      <div><p class="eyebrow" id="roomKicker">PROSTOR</p><h1 id="roomTitle"></h1><p class="muted" id="roomSub"></p></div>
+      <div class="room-metrics">
+        <div><strong id="metricMarkers">0</strong><span>Prvků</span></div>
+        <div><strong id="metricPanels">0</strong><span>Rozvaděčů</span></div>
+      </div>
+    </section>
+    <div class="workspace">
+      <section class="map-card">
+        <div class="card-header">
+          <div><h2>Půdorys prostoru</h2><p id="fileName" class="muted small"></p></div>
+          <div class="map-actions">
+            <button id="referencesOpen" class="secondary" title="Původní zakreslené podklady">Podklady</button>
+            <label class="secondary upload-control" for="planFile">Načíst PNG</label>
+            <input id="planFile" type="file" accept="image/*" hidden>
+            <button id="mapFull" class="icon-btn" aria-label="Celá obrazovka" title="Celá obrazovka">⛶</button>
+          </div>
+        </div>
+        <div class="map-caption" id="editHint" hidden><strong>Režim úprav</strong> <span>Vyber typ a klikni do plánu. Existující prvky přesuň nebo uprav v seznamu.</span></div>
+        <div class="map-viewport viewport" id="mapViewport" tabindex="0" aria-label="Interaktivní půdorys">
+          <div class="stage" id="mapStage">
+            <img id="planImage" alt="">
+            <div class="markers" id="mapMarkers"></div>
+          </div>
+          <div class="missing" id="planMissing" hidden>
+            <div class="missing-symbol">⌑</div>
+            <h3>Půdorys zatím není k dispozici</h3>
+            <p id="missingText"></p>
+            <label class="secondary upload-control" for="planFile">Vybrat obrázek</label>
+          </div>
+          <div class="zoom-tools" aria-label="Přiblížení půdorysu">
+            <button id="mapMinus" title="Oddálit" aria-label="Oddálit">−</button>
+            <span id="mapZoom">100 %</span>
+            <button id="mapPlus" title="Přiblížit" aria-label="Přiblížit">+</button>
+            <button id="mapFit" title="Přizpůsobit nákres" aria-label="Přizpůsobit nákres">⌗</button>
+          </div>
+          <span class="map-tip">Posun tažením · Zoom kolečkem nebo dvěma prsty</span>
+        </div>
+        <div class="legend" id="legend"></div>
+      </section>
+      <aside class="inspector">
+        <div class="inspector-head"><h2 id="inspectorTitle">Zařízení</h2><span class="count-pill" id="visibleCount">0</span></div>
+        <div id="browsePane">
+          <div class="search-wrap"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Hledat v prostoru…" aria-label="Hledat zařízení"></div>
+          <div class="filter-row"><select id="categoryFilter" aria-label="Typ zařízení"></select><button class="secondary" id="clearFilter">Vše</button></div>
+          <div id="deviceList" class="device-list"></div>
+        </div>
+        <div id="editorPane" hidden>
+          <div class="edit-form">
+            <label for="newCategory">Typ prvku</label><select id="newCategory"></select>
+            <label for="newTitle">Název</label><input id="newTitle" placeholder="Např. Světlo VIP">
+            <label for="newSymbol">Značka na plánu</label><input id="newSymbol" maxlength="5" placeholder="L">
+            <label for="newNotes">Technické údaje a poznámky</label><textarea id="newNotes" rows="4" placeholder="Výška, příkon, vazby na vypínač…"></textarea>
+            <label for="newImage">Fotka rozvaděče (název souboru)</label><input id="newImage" placeholder="rozvadec.png">
+            <button id="applyEdit" class="primary" hidden>Uložit změny</button>
+            <button id="moveEdit" class="secondary" hidden>Přemístit kliknutím do plánu</button>
+            <button id="deleteEdit" class="danger" hidden>Smazat prvek</button>
+            <button id="cancelEdit" class="secondary" hidden>Nový prvek</button>
+            <p class="muted small" id="editorMessage">Kliknutím do půdorysu vložíš prvek. Není potřeba kopírovat HTML.</p>
+          </div>
+          <div class="edit-list-header"><strong>Prvky v prostoru</strong></div>
+          <div id="editList" class="device-list edit-list"></div>
+        </div>
+      </aside>
     </div>
-  </div>
-
-  <!-- 4) střed -->
-  <div class="floorplan-wrapper">
-    <div class="floorplan">
-      <img src="4stred.png" alt="Půdorys – Prostor 3">
-      <!-- Ikonky v procentech -->
-      <div class="icon icon-gray"  style="top: 35%; left: 42%;"   onclick="openPopup('Zásuvka, střední bar1','Počet portů: x', this)">Z</div>
-      <div class="icon icon-gray"  style="top: 50%; left: 63.5%;" onclick="openPopup('Zásuvka, střední bar2','Počet portů: x', this)">Z</div>
-      <div class="icon icon-red"   style="top: 80%; left: 40%;"   onclick="openPopup('Reproduktor, střední bar1','', this)">♫</div>
-      <div class="icon icon-red"   style="top: 70%; left: 40.5%;" onclick="openPopup('Reproduktor, střední bar2','', this)">♫</div>
-      <div class="icon icon-red"   style="top: 39%; left: 40.5%;" onclick="openPopup('Reproduktor, střední bar3','', this)">♫</div>
-      <div class="icon icon-blue"  style="top: 26%; left: 42%;"   onclick="openPopup('Lednice, střední bar1','', this)">L</div>
-      <div class="icon icon-blue"  style="top: 62%; left: 37%;"   onclick="openPopup('Lednice, střední bar2','', this)">L</div>
-      <div class="icon icon-blue"  style="top: 61%; left: 31%;"   onclick="openPopup('Lednice, střední bar3','', this)">L</div>
-      <div class="icon icon-blue"  style="top: 50%; left: 31%;"   onclick="openPopup('Lednice, střední bar4','', this)">L</div>
-      <div class="icon icon-gray"  style="top: 45%; left: 31%;"   onclick="openPopup('Kompresor, střední bar1','', this)">🗜</div>
-      <div class="icon icon-gray"  style="top: 48%; left: 37%;"   onclick="openPopup('Kompresor, střední bar2','', this)">🗜</div>
-      <div class="icon icon-green" style="top: 83.8%; left: 39%;" onclick="openPopup('Vypínač, střední bar1','', this)">V</div>
-      <div class="icon icon-green" style="top: 41%; left: 31%;"   onclick="openPopup('Vypínač, střední bar2','', this)">V</div>
-      <div class="icon"            style="top: 79%; left: 30.5%;" onclick="openPopup('Umyvadlo, střední bar1','', this)">💧</div>
-      <div class="icon"            style="top: 52%; left: 37%;"   onclick="openPopup('Umyvadlo, střední bar2','', this)">💧</div>
-      <div class="icon icon-pink"  style="top: 29%; left: 31%;"   onclick="openPopup('Kamera, střední bar','', this)">📷</div>
-      <div class="icon"            style="top: 82%; left: 55%;"   onclick="openPopup('Televize, střední bar','', this)">Tv</div>
-      <div class="icon icon-gray"  style="top: 35%; left: 63.5%;" onclick="openPopup('Topení, střední bar','', this)">♨️</div>
-      <div class="icon icon-gray"  style="top: 50%; left: 50%;"   onclick="openPopup('Detektor kouře, střední bar','', this)">🔥</div>
-      <div class="icon icon-blue"  style="top: 65%; left: 63%;"   onclick="openPopup('Klimatizace, střední bar','', this)">❄︎</div>
-      <div class="icon"            style="top: 70%; left: 30.8%;" onclick="openPopup('Myčka nádobí, střední bar','', this)">M</div>
-      <div class="icon icon-green" style="top: 35%; left: 37.2%;" onclick="openPopup('Pokladna, střední bar','', this)">$</div>
-      <div class="icon icon-gray"  style="top: 67.7%; left: 37%;" onclick="openPopup('Ledovač, střední bar','', this)">🧊</div>
-      <div class="icon icon-brown" style="top: 33.8%; left: 31.1%;" onclick="openPopup('Kávovar,  střední bar','Výška: … cm', this)">☕︎</div>
-      <div class="icon"            style="top: 57.1%; left: 37%;" onclick="openPopup('PostMix,  střední bar','Výška: … cm', this)">PM</div>
-      <div class="icon icon-orange" style="top: 41.6%; left: 37.1%;" onclick="openPopup('Výčep, střední bar','Výška: … cm', this)">🍺</div>
-      <div class="icon icon-gold"  style="top: 41.9%; left: 63.5%;" onclick="openPopup('Světlo, střední bar2; Typ 4','Výška: 190 cm<br><br>Značka: EMOS<br>Příkon: 2.2 W<br>Napětí: 230 V<br>Proud: 25 mA<br>Tvar: svíčková', this)">💡</div>
-      <div class="icon icon-gold"  style="top: 81.1%; left: 62.4%;" onclick="openPopup('Světlo, střední bar1; Typ 4','Výška: 190 cm<br><br>Značka: EMOS<br>Příkon: 2.2 W<br>Napětí: 230 V<br>Proud: 25 mA<br>Tvar: svíčková', this)">💡</div>
+    <footer><span>Golden Kettle Irish Pub</span><span>Provozní dokumentace · údaje ověř v provozu</span></footer>
+  </main>
+</div>
+<dialog id="detailDialog" class="dialog">
+  <header class="dialog-header">
+    <div><p class="eyebrow" id="detailType"></p><h2 id="detailTitle"></h2></div>
+    <button id="detailClose" class="icon-btn" aria-label="Zavřít">×</button>
+  </header>
+  <div id="detailBody" class="dialog-body"></div>
+  <div id="panelViewer" hidden>
+    <div class="viewport board-viewport" id="boardViewport">
+      <div class="stage" id="boardStage"><img id="boardImage" alt=""></div>
+      <div class="missing" id="boardMissing" hidden><h3>Fotka rozvaděče chybí</h3><p id="boardMissingText"></p><label class="secondary upload-control" for="boardFile">Vybrat obrázek</label></div>
+      <div class="zoom-tools"><button id="boardMinus" aria-label="Oddálit">−</button><span id="boardZoom">100 %</span><button id="boardPlus" aria-label="Přiblížit">+</button><button id="boardFit" aria-label="Přizpůsobit">⌗</button></div>
+      <span class="map-tip">Přibliž a posouvej fotku rozvaděče</span>
     </div>
+    <div class="board-footer"><label for="boardFile" class="secondary upload-control">Načíst obrázek</label><input type="file" id="boardFile" accept="image/*" hidden><a id="openBoard" class="secondary" target="_blank" rel="noopener">Otevřít originál ↗</a></div>
   </div>
-
-  <!-- 5) wc -->
-  <div class="floorplan-wrapper">
-    <div class="floorplan">
-      <img src="5wc.png" alt="Půdorys – Prostor 4">
-      <!-- Ikonky v procentech záchody -->
-      <div class="icon icon-gray" style="top: 33.6%; left: 56.2%;" onclick="openPopup('Záchod WC1','Výška: … cm', this)">🚽</div>
-      <div class="icon" style="top: 34.3%; left: 52.4%;" onclick="openPopup('Umyvadlo WC1','Výška: … cm', this)">💧</div>
-      <div class="icon icon-gold" style="top: 37.2%; left: 55.6%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-green" style="top: 40.1%; left: 52.1%;" onclick="openPopup('Vypínač – doplň popis','Výška: … cm', this)">V</div>
-      <div class="icon" style="top: 32.9%; left: 59.4%;" onclick="openPopup('sprcha – doplň popis','Výška: … cm', this)">🚿</div>
-      <div class="icon icon-gray" style="top: 33.1%; left: 63.7%;" onclick="openPopup('Záchod WC2','Výška: … cm', this)">🚽</div>
-      <div class="icon icon-gray" style="top: 32.4%; left: 67.4%;" onclick="openPopup('Záchod WC3','Výška: … cm', this)">🚽</div>
-      <div class="icon icon-gold" style="top: 37.2%; left: 64.0%;" onclick="openPopup('2x Světlo – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-gold" style="top: 36.8%; left: 67.8%;" onclick="openPopup('2x Světlo – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-gold" style="top: 46.5%; left: 60.9%;" onclick="openPopup('2x Světlo – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-gold" style="top: 45.6%; left: 66.2%;" onclick="openPopup('2x Světlo – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-gray" style="top: 49.1%; left: 63.4%;" onclick="openPopup('2x Záchod WC4,5','Výška: … cm', this)">🚽</div>
-      <div class="icon icon-gray" style="top: 47.9%; left: 68.0%;" onclick="openPopup('2x Záchod WC6,7','Výška: … cm', this)">🚽</div>
-      <div class="icon icon-gold" style="top: 45.1%; left: 53.7%;" onclick="openPopup('2x Světlo – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-gray" style="top: 47.3%; left: 56.3%;" onclick="openPopup('Zásuvka – doplň popis','Výška: … cm', this)">Z</div>
-      <div class="icon" style="top: 48.6%; left: 52.7%;" onclick="openPopup('Umyvadlo WC2','Výška: … cm', this)">💧</div>
-      <div class="icon icon-gold" style="top: 54.9%; left: 53.7%;" onclick="openPopup('2x Světlo – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-gold" style="top: 58.8%; left: 61.1%;" onclick="openPopup('4x Světlo – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-gray" style="top: 63.9%; left: 62.1%;" onclick="openPopup('Zásuvka – doplň popis','Výška: … cm', this)">Z</div>
-      <div class="icon" style="top: 62.1%; left: 58.6%;" onclick="openPopup('Umyvadlo WC3','Výška: … cm', this)">💧</div>
-      <div class="icon" style="top: 64.1%; left: 60.2%;" onclick="openPopup('susak – doplň popis','Výška: … cm', this)">S</div>
-      <div class="icon icon-gold" style="top: 54.4%; left: 66.6%;" onclick="openPopup('2x Světlo – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-gold" style="top: 61.2%; left: 66.7%;" onclick="openPopup('2x Světlo – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-gray" style="top: 54.3%; left: 68.7%;" onclick="openPopup('Záchod WC8','Výška: … cm', this)">🚽</div>
-      <div class="icon icon-gray" style="top: 60.7%; left: 68.6%;" onclick="openPopup('Záchod WC9','Výška: … cm', this)">🚽</div>
-      <div class="icon icon-gold" style="top: 64.6%; left: 54.5%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-green" style="top: 61.0%; left: 55.2%;" onclick="openPopup('Vypínač – doplň popis','Výška: … cm', this)">V</div>
-      <!-- Ikonky v procentech střed -->
-      <div class="icon icon-green" style="top: 66.8%; left: 51.9%;" onclick="openPopup('Vypínač – doplň popis','Výška: … cm', this)">V</div>
-      <div class="icon icon-red" style="top: 59.9%; left: 51.3%;" onclick="openPopup('Reproduktor – doplň popis','Výška: … cm', this)">♫</div>
-      <div class="icon icon-pink" style="top: 58.0%; left: 51.6%;" onclick="openPopup('Kamera – doplň popis','Výška: … cm', this)">📷</div>
-      <div class="icon icon-gold" style="top: 51.1%; left: 41.2%;" onclick="openPopup('Lustr, 4 Žárovky – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-red" style="top: 35.1%; left: 49.8%;" onclick="openPopup('Reproduktor – doplň popis','Výška: … cm', this)">♫</div>
-      <div class="icon icon-gold" style="top: 35.9%; left: 45.9%;" onclick="openPopup('vytrýna – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-gold" style="top: 67.2%; left: 48.4%;" onclick="openPopup('Vytrýna – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-gold" style="top: 66.3%; left: 46.7%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-gold" style="top: 67.8%; left: 45.4%;" onclick="openPopup('Vytrýna – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-blue" style="top: 60.9%; left: 31.9%;" onclick="openPopup('Klimatizace – doplň popis','Výška: … cm', this)">❄︎</div>
-      <div class="icon" style="top: 44.8%; left: 33.0%;" onclick="openPopup('topeni – doplň popis','Výška: … cm', this)">♨️</div>
-      <div class="icon" style="top: 48.2%; left: 32.7%;" onclick="openPopup('tv – doplň popis','Výška: … cm', this)">Tv</div>
-      <div class="icon icon-gold" style="top: 51.5%; left: 32.7%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-gray" style="top: 55.0%; left: 32.2%;" onclick="openPopup('Zásuvka – doplň popis','Výška: … cm', this)">Z</div>
-
-      <!-- Rozvaděč WC – obrázek v popupu -->
-      <div class="icon icon-red" style="top: 61.2%; left: 53.1%;"
-           onclick="openPopup('Rozvadeč WC', '<img src=&quot;rozvadecwc.png&quot; alt=&quot;Rozvaděč 3 - WC&quot; style=&quot;max-width:100%; height:auto;&quot;>', this)">⚡︎</div>
-    </div>
-  </div>
-
-  <!-- 6 schody gt -->
-  <div class="floorplan-wrapper">
-    <div class="floorplan">
-      <img src="6schodygt.png" alt="Půdorys – Prostor 5">
-      <!-- Ikonky v procentech -->
-       <div class="icon icon-gray" style="top: 54.6%; left: 36.2%;" onclick="openPopup('Boiler – doplň popis','Výška: … cm', this)">♨️</div>
-       <div class="icon" style="top: 73.9%; left: 40.7%;" onclick="openPopup('PostMix – doplň popis','Výška: … cm', this)">PM</div>
-       <div class="icon icon-red" style="top: 76.7%; left: 45.9%;"
-           onclick="openPopup('Rozvadeč Schody na GT', '<img src=&quot;rozvadecschody.png&quot; alt=&quot;Rozvaděč 3 - WC&quot; style=&quot;max-width:100%; height:auto;&quot;>', this)">⚡︎</div>
-      <div class="icon icon-gold" style="top: 64.7%; left: 43.7%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-gold" style="top: 77.1%; left: 54.6%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">💡</div>
-      <div class="icon icon-gray" style="top: 39.6%; left: 59.2%;" onclick="openPopup('Zásuvka – doplň popis','Výška: … cm', this)">Z</div>
-      <div class="icon" style="top: 42.0%; left: 55.5%;" onclick="openPopup('Servery – doplň popis','Výška: … cm', this)">S</div>
-      <div class="icon" style="top: 59.8%; left: 58.1%;" onclick="openPopup('Výčepní zařízení (Pípa) – doplň popis','Výška: … cm', this)">VZ</div>
-    </div>
-  </div>
-
-  <!-- 7gt -->
-  <div class="floorplan-wrapper">
-    <div class="floorplan">
-      <img src="7gt.png" alt="Půdorys – Prostor 6">
-      <!-- Ikonky v procentech -->
-       <div class="icon icon-red" style="top: 25.4%; left: 52.1%;" onclick="openPopup('Reproduktor – doplň popis','Výška: … cm', this)">♫</div>
-       <div class="icon icon-blue" style="top: 29.7%; left: 50.9%;" onclick="openPopup('Lednice – doplň popis','Výška: … cm', this)">L</div>
-       <div class="icon" style="top: 29.2%; left: 52.4%;" onclick="openPopup('Kompresor – doplň popis','Výška: … cm', this)">K</div>
-       <div class="icon" style="top: 28.6%; left: 46.7%;" onclick="openPopup('Televize – doplň popis','Výška: … cm', this)">Tv</div>
-       <div class="icon icon-brown" style="top: 30.6%; left: 45.7%;" onclick="openPopup('Kávovar – doplň popis','Výška: … cm', this)">☕︎</div>
-       <div class="icon icon-green" style="top: 48.4%; left: 50.0%;" onclick="openPopup('Pokladna – doplň popis','Výška: … cm', this)">V</div>
-       <div class="icon icon-gray" style="top: 42.6%; left: 47.9%;" onclick="openPopup('Zásuvka – doplň popis','Výška: … cm', this)">Z</div>
-       <div class="icon icon-gray" style="top: 44.9%; left: 48.6%;" onclick="openPopup('Ledovač – doplň popis','Výška: … cm', this)">🧊</div>
-       <div class="icon" style="top: 43.0%; left: 51.9%;" onclick="openPopup('Kompresor – doplň popis','Výška: … cm', this)">K</div>
-       <div class="icon" style="top: 41.2%; left: 54.9%;" onclick="openPopup('Uzávěr – doplň popis','Výška: … cm', this)">U</div>
-       <div class="icon" style="top: 44.8%; left: 55.4%;" onclick="openPopup('Umyvadlo – doplň popis','Výška: … cm', this)">U</div>
-       <div class="icon icon-gold" style="top: 46.5%; left: 53.1%;" onclick="openPopup('Výčep – doplň popis','Výška: … cm', this)">🍺</div>
-       <div class="icon icon-red" style="top: 67.1%; left: 60.8%;"
-        onclick="openPopup('Rozvadeč GT', '<img src=&quot;rozvadecgt.png&quot; alt=&quot;Rozvaděč 3 - WC&quot; style=&quot;max-width:100%; height:auto;&quot;>', this)">⚡︎</div>
-       <div class="icon icon-gray" style="top: 74.5%; left: 56.7%;" onclick="openPopup('Zásuvka – doplň popis','Výška: … cm', this)">Z</div>
-       <div class="icon icon-gray" style="top: 86.7%; left: 50.6%;" onclick="openPopup('Zásuvka – doplň popis','Výška: … cm', this)">Z</div>
-       <div class="icon icon-gray" style="top: 69.1%; left: 41.1%;" onclick="openPopup('Topení – doplň popis','Výška: … cm', this)">♨️</div>
-       <div class="icon icon-gray" style="top: 58.5%; left: 39.9%;" onclick="openPopup('Topení – doplň popis','Výška: … cm', this)">♨️</div>
-       <div class="icon icon-blue" style="top: 78.2%; left: 51.7%;" onclick="openPopup('Klimatizace – doplň popis','Výška: … cm', this)">❄︎</div>
-       <div class="icon icon-gray" style="top: 61.9%; left: 49.7%;" onclick="openPopup('Detektor kouře – doplň popis','Výška: … cm', this)">DK</div>
-       <div class="icon icon-red" style="top: 71.5%; left: 61.4%;" onclick="openPopup('Reproduktor – doplň popis','Výška: … cm', this)">♫</div>
-       <div class="icon icon-gold" style="top: 34.4%; left: 40.0%;" onclick="openPopup('Žárovka GT1; Typ7','Výška: 40 cm<br><br>Značka: Phillips<br>Příkon: 2.5 W<br>Proud: 15 mA<br>Napětí: 220-240 V ', this)">💡</div>
-       <div class="icon icon-gold" style="top: 63.7%; left: 58.3%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">💡</div>
-       <div class="icon icon-gold" style="top: 77.2%; left: 44.7%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">💡</div>
-       <div class="icon icon-gold" style="top: 69.3%; left: 45.7%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">💡</div>
-       <div class="icon icon-gold" style="top: 60.3%; left: 42.7%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">💡</div>
-       <div class="icon icon-gold" style="top: 50.6%; left: 42.9%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">💡</div>
-       <div class="icon icon-pink" style="top: 82.4%; left: 42.7%;" onclick="openPopup('Kamera – doplň popis','Výška: … cm', this)">📷</div>
-    </div>
-  </div>
-
-  <!-- 8 dolni bar -->
-  <div class="floorplan-wrapper">
-    <div class="floorplan">
-      <img src="8dolni.png" alt="Půdorys – Prostor 7">
-       <div class="icon icon-red" style="top: 38.6%; left: 13.5%;" onclick="openPopup('Reproduktor – doplň popis','Výška: … cm', this)">R</div>
-       <div class="icon icon-gold" style="top: 41.0%; left: 15.1%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">L4</div>
-       <div class="icon icon-gold" style="top: 41.6%; left: 17.4%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">L4</div>
-       <div class="icon icon-gold" style="top: 42.0%; left: 20.1%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">L4</div>
-       <div class="icon icon-gray" style="top: 42.8%; left: 23.6%;" onclick="openPopup('Zásuvka – doplň popis','Výška: … cm', this)">Z</div>
-       <div class="icon icon-green" style="top: 40.9%; left: 29.2%;" onclick="openPopup('Vypínač – doplň popis','Výška: … cm', this)">V</div>
-       <div class="icon icon-green" style="top: 42.1%; left: 26.9%;" onclick="openPopup('Vypínač – doplň popis','Výška: … cm', this)">V</div>
-       <div class="icon" style="top: 38.7%; left: 30.2%;" onclick="openPopup('Objekt – doplň popis','Výška: … cm', this)">X</div>
-       <div class="icon icon-gold" style="top: 45.8%; left: 29.1%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">L4</div>
-       <div class="icon" style="top: 42.3%; left: 24.6%;" onclick="openPopup('Objekt – doplň popis','Výška: … cm', this)">X</div>
-       <div class="icon" style="top: 47.7%; left: 16.5%;" onclick="openPopup('Objekt – doplň popis','Výška: … cm', this)">X</div>
-       <div class="icon" style="top: 47.8%; left: 18.4%;" onclick="openPopup('Objekt – doplň popis','Výška: … cm', this)">X</div>
-       <div class="icon icon-blue" style="top: 48.7%; left: 20.2%;" onclick="openPopup('Klimatizace – doplň popis','Výška: … cm', this)">K</div>
-       <div class="icon icon-blue" style="top: 48.1%; left: 22.3%;" onclick="openPopup('Klimatizace – doplň popis','Výška: … cm', this)">K</div>
-       <div class="icon" style="top: 48.7%; left: 24.9%;" onclick="openPopup('Objekt – doplň popis','Výška: … cm', this)">X</div>
-       <div class="icon icon-pink" style="top: 49.3%; left: 26.1%;" onclick="openPopup('Kamera – doplň popis','Výška: … cm', this)">K</div>
-       <div class="icon icon-gold" style="top: 71.4%; left: 23.2%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">L4</div>
-       <div class="icon icon-gold" style="top: 71.5%; left: 24.9%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">L4</div>
-       <div class="icon icon-gold" style="top: 70.0%; left: 28.2%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">L4</div>
-       <div class="icon icon-gold" style="top: 64.8%; left: 36.5%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">L4</div>
-       <div class="icon icon-gold" style="top: 61.4%; left: 47.3%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">L4</div>
-       <div class="icon icon-gold" style="top: 41.4%; left: 46.0%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">L4</div>
-       <div class="icon" style="top: 63.7%; left: 53.6%;" onclick="openPopup('Objekt – doplň popis','Výška: … cm', this)">X</div>
-       <div class="icon" style="top: 51.6%; left: 56.7%;" onclick="openPopup('Objekt – doplň popis','Výška: … cm', this)">X</div>
-       <div class="icon icon-gold" style="top: 58.2%; left: 68.3%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">L4</div>
-       <div class="icon icon-gold" style="top: 41.1%; left: 67.0%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">L4</div>
-       <div class="icon icon-gold" style="top: 55.6%; left: 89.1%;" onclick="openPopup('Světlo – doplň popis','Výška: … cm', this)">L4</div>
-       <div class="icon icon-gray" style="top: 39.6%; left: 90.6%;" onclick="openPopup('Zásuvka – doplň popis','Výška: … cm', this)">Z</div>
-       <div class="icon icon-pink" style="top: 36.9%; left: 91.8%;" onclick="openPopup('Kamera – doplň popis','Výška: … cm', this)">K</div>
-       <div class="icon" style="top: 43.0%; left: 92.5%;" onclick="openPopup('Objekt – doplň popis','Výška: … cm', this)">X</div>
-       <div class="icon icon-red" style="top: 35.7%; left: 90.5%;" onclick="openPopup('Reproduktor – doplň popis','Výška: … cm', this)">R</div>
-       <div class="icon" style="top: 48.4%; left: 92.9%;" onclick="openPopup('Objekt – doplň popis','Výška: … cm', this)">X</div>
-    </div>
-  </div>
-
-  <!-- 9 velky sal -->
-  <div class="floorplan-wrapper">
-    <div class="floorplan">
-      <img src="9velky.png" alt="Půdorys – Prostor 8">
-      <!-- Ikonky v procentech -->
-       <div class="icon icon-gold" style="top: 78.0%; left: 37.2%;" onclick="openPopup('Světlo –bla bla doplň popis','Výška: … cm', this)">L4</div>
-      <div class="icon icon-gold" style="top: 77.6%; left: 45.1%;" onclick="openPopup('Světlo, střední bar1; Typ 4','Výška: 190 cm<br><br>Značka: EMOS<br>Příkon: 2.2 W<br>Napětí: 230 V<br>Proud: 25 mA<br>Tvar: svíčková', this)">💡</div>
-    </div>
-  </div>
-
-  <!-- 10 pasaz -->
-  <div class="floorplan-wrapper">
-    <div class="floorplan">
-      <img src="10pasaz.png" alt="Půdorys – Prostor 9">
-      <!-- Ikonky v procentech -->
-    </div>
-  </div>
-
-  <!-- 11 maly sal -->
-  <div class="floorplan-wrapper">
-    <div class="floorplan">
-      <img src="11maly.png" alt="Půdorys – Prostor 10">
-      <!-- Ikonky v procentech -->
-    </div>
-  </div>
-
-  <!-- 12 mycka -->
-  <div class="floorplan-wrapper">
-    <div class="floorplan">
-      <img src="12mycka.png" alt="Půdorys – Prostor 11">
-      <!-- Ikonky v procentech -->
-    </div>
-  </div>
-
-  <!-- 13 kuchyn -->
-  <div class="floorplan-wrapper">
-    <div class="floorplan">
-      <img src="13kuchyn.png" alt="Půdorys – Prostor 12">
-      <!-- Ikonky v procentech -->
-    </div>
-  </div>
-
-  <!-- Popup a overlay -->
-  <div class="overlay" id="overlay" onclick="closePopup()"></div>
-  <div class="popup" id="popup">
-    <div class="popup-inner">
-      <h2 id="popupTitle"></h2>
-      <p id="popupContent"></p>
-      <button onclick="closePopup()">Zavřít</button>
-    </div>
-  </div>
-
-  <script>
-    /* výpočet polohy popupu podle ikonky + „clamping“ do obrazovky
-       – měříme skutečnou VIZUÁLNÍ velikost přes .popup-inner.getBoundingClientRect()
-       (funguje správně i s transform: scale na iOS) */
-    function positionPopup(popupEl, anchorX, anchorY) {
-      const GAP = 12;        // mezera mezi ikonou a popupem
-      const PADDING = 8;     // odstup od okrajů obrazovky
-
-      // Dočasně zobraz na (0,0), ať lze změřit
-      popupEl.style.visibility = 'hidden';
-      popupEl.style.display = 'block';
-      popupEl.style.left = '0px';
-      popupEl.style.top  = '0px';
-
-      const inner = popupEl.querySelector('.popup-inner') || popupEl;
-      const r = inner.getBoundingClientRect();   // rozměry po scale
-      const pw = r.width;
-      const ph = r.height;
-
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-
-      // výchozí poloha: nad ikonou a centrovaně
-      let left = Math.round(anchorX - pw / 2);
-      let top  = Math.round(anchorY - ph - GAP);
-
-      if (top < PADDING) {
-        top = Math.round(anchorY + GAP); // když nahoře není místo, dej pod
-      }
-
-      // omez do viewportu
-      left = Math.max(PADDING, Math.min(left, vw - pw - PADDING));
-      top  = Math.max(PADDING, Math.min(top, vh - ph - PADDING));
-
-      popupEl.style.left = left + 'px';
-      popupEl.style.top  = top + 'px';
-      popupEl.style.visibility = 'visible';
-    }
-
-    function openPopup(title, content, el) {
-      const popup   = document.getElementById('popup');
-      const overlay = document.getElementById('overlay');
-      const inner   = popup.querySelector('.popup-inner');
-      const titleEl = document.getElementById('popupTitle');
-      const contentEl = document.getElementById('popupContent');
-
-      titleEl.innerHTML = title;
-      contentEl.innerHTML = content;
-
-      // převzít barvu ikonky (background-color)
-      let color = '#333';
-      if (el) {
-        const cs = window.getComputedStyle(el);
-        color = cs.backgroundColor || color;
-      }
-
-      // barvy aplikuj na .popup-inner (ne na .popup)
-      inner.style.borderColor = color;
-      inner.style.boxShadow   = `0 0 12px 0 ${color}`;
-      titleEl.style.color     = color;
-
-      overlay.style.display = 'block';
-      popup.style.display = 'block';
-
-      // spočítat polohu podle skutečné pozice ikonky na obrazovce
-      const r = el ? el.getBoundingClientRect()
-                   : { left: window.innerWidth/2, top: window.innerHeight/2, width: 0, height: 0 };
-      const anchorX = r.left + r.width / 2;
-      const anchorY = r.top  + r.height / 2;
-
-      positionPopup(popup, anchorX, anchorY);
-
-      // ulož anchor pro přepočty při změně velikosti/otočení
-      popup.dataset.anchorX = String(anchorX);
-      popup.dataset.anchorY = String(anchorY);
-    }
-
-    function closePopup() {
-      document.getElementById('overlay').style.display = 'none';
-      const popup = document.getElementById('popup');
-      popup.style.display = 'none';
-      delete popup.dataset.anchorX;
-      delete popup.dataset.anchorY;
-    }
-
-    // přepočet při otočení/resize obrazovky
-    window.addEventListener('resize', () => {
-      const popup = document.getElementById('popup');
-      if (popup.style.display === 'block') {
-        const ax = parseFloat(popup.dataset.anchorX);
-        const ay = parseFloat(popup.dataset.anchorY);
-        if (!isNaN(ax) && !isNaN(ay)) {
-          positionPopup(popup, ax, ay);
-        }
-      }
-    });
-  </script>
-
-  <!-- ====== ZNAČKOVACÍ MÓD – panel + toggle + skript ====== -->
-  <button class="marker-toggle" id="markerToggle" type="button">Značit</button>
-
-  <div class="marker-panel" id="markerPanel">
-    <label><input type="checkbox" id="markMode"> Značkovací mód</label>
-    <label>
-      Typ ikony:
-      <select id="iconType">
-        <option value="light" selected>Světlo (icon-gold, L4)</option>
-        <option value="ac">Klimatizace (icon-blue, K)</option>
-        <option value="socket">Zásuvka (icon-gray, Z)</option>
-        <option value="switch">Vypínač (icon-green, V)</option>
-        <option value="speaker">Reproduktor (icon-red, R)</option>
-        <option value="bell">Zvonek (icon-red, zv)</option>
-        <option value="camera">Kamera (icon-pink, K)</option>
-        <option value="kafe">Kávovar (icon-brown, Káv)</option>
-        <option value="custom">Vlastní (icon, text)</option>
-      </select>
-    </label>
-    <label id="customTextWrap" style="display:none; margin-top:6px;">
-      Text v ikoně: <input type="text" id="iconText" value="X" style="width:80px;">
-    </label>
-    <small>Klikni do obrázku → snippet se zkopíruje do schránky.</small>
-  </div>
-
-  <div class="copy-toast" id="copyToast">Zkopírováno do schránky ✂️</div>
-
-  <script>
-    (function(){
-      const markMode = document.getElementById('markMode');
-      const iconTypeSel = document.getElementById('iconType');
-      const iconTextInput = document.getElementById('iconText');
-      const customWrap = document.getElementById('customTextWrap');
-      const toast = document.getElementById('copyToast');
-      const panel = document.getElementById('markerPanel');
-      const toggleBtn = document.getElementById('markerToggle');
-
-      function syncUI(){
-        if (markMode.checked) {
-          panel.style.display = 'block';
-          toggleBtn.classList.add('on');
-          toggleBtn.textContent = 'Značit (zapnuto)';
-        } else {
-          panel.style.display = 'none';
-          toggleBtn.classList.remove('on');
-          toggleBtn.textContent = 'Značit';
-        }
-      }
-      toggleBtn.addEventListener('click', () => {
-        markMode.checked = !markMode.checked;
-        syncUI();
-      });
-      markMode.addEventListener('change', syncUI);
-      markMode.checked = false;
-      syncUI();
-
-      iconTypeSel.addEventListener('change', () => {
-        customWrap.style.display = iconTypeSel.value === 'custom' ? 'block' : 'none';
-      });
-
-      const TYPE_MAP = {
-        light:  { cls: 'icon icon-gold',   text: 'L4',  title: 'Světlo' },
-        ac:     { cls: 'icon icon-blue',   text: 'K',   title: 'Klimatizace' },
-        socket: { cls: 'icon icon-gray',   text: 'Z',   title: 'Zásuvka' },
-        switch: { cls: 'icon icon-green',  text: 'V',   title: 'Vypínač' },
-        speaker:{ cls: 'icon icon-red',    text: 'R',   title: 'Reproduktor' },
-        bell:   { cls: 'icon icon-red',    text: 'zv',  title: 'Zvonek' },
-        camera: { cls: 'icon icon-pink',   text: 'K',   title: 'Kamera' },
-        kafe:   { cls: 'icon icon-brown',  text: 'Káv', title: 'Kávovar' },
-        custom: { cls: 'icon',             text: 'X',   title: 'Objekt' },
-      };
-
-      document.querySelectorAll('.floorplan').forEach(fp => {
-        const img = fp.querySelector('img');
-        if (!img) return;
-
-        fp.addEventListener('click', (e) => {
-          if (!markMode.checked) return;
-
-          const rect = fp.getBoundingClientRect();
-          const xPx = e.clientX - rect.left;
-          const yPx = e.clientY - rect.top;
-          const xPct = (xPx / rect.width) * 100;
-          const yPct = (yPx / rect.height) * 100;
-
-          const typeKey = iconTypeSel.value;
-          const conf = TYPE_MAP[typeKey] || TYPE_MAP.custom;
-
-          const iconText = (typeKey === 'custom' ? (iconTextInput.value || 'X') : conf.text);
-          const title = conf.title + ' – doplň popis';
-          const content = 'Výška: … cm';
-
-          const snippet =
-`<div class="${conf.cls}" style="top: ${yPct.toFixed(1)}%; left: ${xPct.toFixed(1)}%;" onclick="openPopup('${title}','${content}', this)">${iconText}</div>`;
-
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(snippet).then(showToast, showToast);
-          } else {
-            const ta = document.createElement('textarea');
-            ta.value = snippet;
-            document.body.appendChild(ta);
-            ta.select();
-            try { document.execCommand('copy'); } catch(e){}
-            document.body.removeChild(ta);
-            showToast();
-          }
-
-          const ghost = document.createElement('div');
-          ghost.className = 'marker-ghost';
-          ghost.style.top = yPct + '%';
-          ghost.style.left = xPct + '%';
-          fp.appendChild(ghost);
-          setTimeout(() => ghost.remove(), 900);
-        }, false);
-      });
-
-      function showToast(){
-        toast.classList.add('show');
-        setTimeout(()=>toast.classList.remove('show'), 900);
-      }
-    })();
-  </script>
-  <!-- ====== /ZNAČKOVACÍ MÓD ====== -->
-
-  <!-- PWA: registrace service workeru -->
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js')
-          .catch(err => console.error('SW registrace selhala:', err));
-      });
-    }
-  </script>
+</dialog>
+<dialog id="referencesDialog" class="dialog large">
+  <header class="dialog-header"><div><p class="eyebrow">PŮVODNÍ DOKUMENTACE</p><h2>Zakreslené podklady</h2></div><button id="referencesClose" class="icon-btn" aria-label="Zavřít">×</button></header>
+  <div class="reference-toolbar"><select id="referenceSelect" aria-label="Vybrat podklad"></select><a id="openReference" class="secondary" target="_blank" rel="noopener">Otevřít originál ↗</a></div>
+  <div class="viewport board-viewport" id="refViewport"><div class="stage" id="refStage"><img id="refImage" alt="Zakreslený podklad"></div><div class="missing" id="refMissing" hidden><h3>Podklad se nepodařilo načíst</h3></div><div class="zoom-tools"><button id="refMinus" aria-label="Oddálit">−</button><span id="refZoom">100 %</span><button id="refPlus" aria-label="Přiblížit">+</button><button id="refFit" aria-label="Přizpůsobit">⌗</button></div><span class="map-tip">Posuň nebo přibliž podklad</span></div>
+  <p class="reference-note">Podklady jsou převzaté z původního dokumentu. Mohou se lišit od aktuálních půdorysů.</p>
+</dialog>
+<div id="toast" class="toast" role="status"></div>
+<script src="rooms.js"></script>
+<script src="plan-assets.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
-
